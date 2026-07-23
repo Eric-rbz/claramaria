@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Saindo...</title>
+    <style>
+        body {
+            margin: 0; padding: 0; background: #000; color: white;
+            font-family: Arial, sans-serif; height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            flex-direction: column;
+        }
+        .loader {
+            width: 80px; height: 80px; border: 8px solid #333;
+            border-top: 8px solid #0205a5; border-radius: 50%;
+            animation: spin 1s linear infinite; margin-bottom: 20px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="loader"></div>
+    <p>Saindo da sua conta...</p>
+
+    <script>
+        // Remove tudo que indica que o usuário está logado
+        localStorage.removeItem('usuarioLogado');
+        localStorage.removeItem('logo_vista'); // caso você ainda use isso em algum lugar
+
+        // Pequeno delay só pra mostrar a animação bonitinha (opcional)
+        setTimeout(() => {
+            window.location.href = 'index.html'; // ou index.php se preferir manter o nome
+        }, 1200);
+    </script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fretemax - Dashboard</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Uber+Move:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Uber Move', sans-serif; background: #f5f5f5; color: #000; overflow-x: hidden; }
+
+        .header { background: white; padding: 15px 20px; display: flex; align-items: center; box-shadow: 0 1px 5px rgba(0,0,0,0.1); position: fixed; top: 0; width: 100%; z-index: 101; }
+        .menu-toggle { font-size: 1.5rem; cursor: pointer; margin-right: 15px; }
+        .logo { font-weight: 700; font-size: 1.4rem; }
+
+        .sidebar { position: fixed; top: 0; left: -320px; width: 320px; height: 100%; background: white; box-shadow: 2px 0 15px rgba(0,0,0,0.1); transition: 0.3s; z-index: 100; overflow-y: auto; }
+        .sidebar.active { left: 0; }
+        .profile { padding: 20px; display: flex; align-items: center; border-bottom: 1px solid #eee; }
+        .profile-img { width: 60px; height: 60px; border-radius: 50%; background: #0205a5; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.4rem; margin-right: 12px; }
+        .rating { display: flex; align-items: center; font-size: 0.95rem; color: #666; margin-top: 4px; }
+        .stars { color: #ffd700; margin-right: 5px; }
+
+        .menu-item { padding: 16px 20px; display: flex; align-items: center; cursor: pointer; border-bottom: 1px solid #f0f0f0; }
+        .menu-item:hover { background: #f9f9f9; }
+        .menu-item i { width: 28px; font-size: 1.2rem; color: #000; }
+        .become-driver { background: #000; color: white; margin: 15px 20px; border-radius: 12px; font-weight: 600; }
+        .become-driver i { color: white; }
+
+        .logout { padding: 20px; color: #d32f2f; font-weight: 600; text-align: center; cursor: pointer; }
+
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 99; display: none; }
+        .overlay.active { display: block; }
+
+        .main-content { padding: 90px 20px 20px; }
+
+        .welcome { background: white; padding: 30px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); text-align: center; margin-bottom: 20px; }
+        .btn-large { background: #000; color: white; border: none; padding: 16px; border-radius: 12px; font-size: 1.1rem; font-weight: bold; width: 100%; cursor: pointer; margin-top: 15px; }
+
+        .freight-screen, .driver-form { display: none; padding: 90px 20px 20px; background: white; min-height: 100vh; }
+        .freight-header { background: #000; color: white; padding: 20px; text-align: center; position: relative; }
+        .back-btn { position: absolute; left: 15px; top: 18px; font-size: 1.5rem; cursor: pointer; color: white; }
+
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+        .input-group input { width: 100%; padding: 14px; border: 1px solid #ddd; border-radius: 12px; font-size: 1rem; }
+        .confirm-btn { background: #000; color: white; border: none; padding: 16px; border-radius: 12px; font-size: 1.1rem; font-weight: bold; width: 100%; cursor: pointer; margin-top: 20px; }
+
+        #map { height: 300px; border-radius: 12px; margin: 20px 0; background: #eee; }
+
+        .step-indicator { display: flex; justify-content: center; margin: 30px 0; }
+        .step { width: 40px; height: 40px; background: #ddd; color: #666; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 10px; font-weight: bold; }
+        .step.active { background: #000; color: white; }
+        .next-btn, .prev-btn { background: #000; color: white; padding: 12px 24px; border: none; border-radius: 50px; cursor: pointer; margin: 20px 10px; }
+        .prev-btn { background: #ddd; color: #000; }
+    </style>
+</head>
+<body>
+
+<!-- Proteção: se não estiver logado, volta pro login -->
+<script>
+    if (!localStorage.getItem('usuarioLogado')) {
+        window.location.href = 'login.html';
+    }
+    const usuario = JSON.parse(localStorage.getItem('usuarioLogado') || '{}');
+    const emailUsuario = usuario.email || 'Usuário';
+</script>
+
+<div class="header">
+    <div class="menu-toggle" onclick="toggleSidebar()">☰</div>
+    <div class="logo">Fretemax</div>
+</div>
+
+<div class="sidebar" id="sidebar">
+    <div class="profile">
+        <div class="profile-img"><script>document.write(emailUsuario.substring(0,2).toUpperCase())</script></div>
+        <div>
+            <h3><script>document.write(emailUsuario)</script></h3>
+            <div class="rating"><span class="stars">★★★★★</span> 4.9</div>
+        </div>
+    </div>
+    <div class="menu-item" onclick="showHome()"><i class="fas fa-home"></i> Início</div>
+    <div class="menu-item" onclick="showFreightRequest()"><i class="fas fa-truck"></i> Solicitar Frete</div>
+    <div class="menu-item"><i class="fas fa-history"></i> Histórico</div>
+    <div class="menu-item"><i class="fas fa-credit-card"></i> Pagamentos</div>
+    <div class="menu-item become-driver" onclick="showDriverForm()"><i class="fas fa-user-plus"></i> Tornar-se Motorista</div>
+    <div class="logout" onclick="window.location='logout.html'">Sair</div>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeSidebar()"></div>
+
+<!-- Tela inicial -->
+<div class="main-content" id="mainContent">
+    <div class="welcome">
+        <h2>Olá, <script>document.write(emailUsuario.split('@')[0])</script>!</h2>
+        <p>Precisa transportar algo hoje?</p>
+        <button class="btn-large" onclick="showFreightRequest()">Solicitar Frete</button>
+    </div>
+</div>
+
+<!-- Tela de solicitar frete -->
+<div class="freight-screen" id="freightScreen">
+    <div class="freight-header">
+        <div class="back-btn" onclick="showHome()">←</div>
+        <h2>Solicitar Frete</h2>
+    </div>
+    <div class="address-inputs">
+        <div class="input-group">
+            <label>Origem</label>
+            <input type="text" id="fromAddress" placeholder="Rua, número, cidade">
+        </div>
+        <div class="input-group">
+            <label>Destino</label>
+            <input type="text" id="toAddress" placeholder="Rua, número, cidade">
+        </div>
+        <div id="map"></div>
+        <button class="confirm-btn" onclick="alert('Buscando motoristas próximos...')">Buscar Motoristas</button>
+    </div>
+</div>
+
+<!-- Formulário de motorista (simulado) -->
+<div class="driver-form" id="driverForm">
+    <div class="freight-header">
+        <div class="back-btn" onclick="showHome()">←</div>
+        <h2>Cadastre-se como Motorista</h2>
+    </div>
+    <div style="padding:20px; text-align:center;">
+        <h3>Em breve!</h3>
+        <p>Estamos abrindo cadastro de motoristas em sua região.</p>
+        <button class="btn-large" onclick="showHome()">Voltar ao início</button>
+    </div>
+</div>
+
+<script>
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('active');
+        document.getElementById('overlay').classList.toggle('active');
+    }
+    function closeSidebar() {
+        document.getElementById('sidebar').classList.remove('active');
+        document.getElementById('overlay').classList.remove('active');
+    }
+
+    function showHome() {
+        closeSidebar();
+        document.getElementById('mainContent').style.display = 'block';
+        document.getElementById('freightScreen').style.display = 'none';
+        document.getElementById('driverForm').style.display = 'none';
+    }
+    function showFreightRequest() {
+        closeSidebar();
+        document.getElementById('mainContent').style.display = 'none';
+        document.getElementById('freightScreen').style.display = 'block';
+        document.getElementById('driverForm').style.display = 'none';
+    }
+    function showDriverForm() {
+        closeSidebar();
+        document.getElementById('mainContent').style.display = 'none';
+        document.getElementById('freightScreen').style.display = 'none';
+        document.getElementById('driverForm').style.display = 'block';
+    }
+
+    // Mostra a tela inicial ao carregar
+    showHome();
+</script>
+</body>
+</html>

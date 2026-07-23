@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Login - Fretemax</title>
+    <style>
+        h2 { color: #0205a5; }
+        body {
+            margin: 0;
+            background-color: #000;
+            font-family: Arial, sans-serif;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh;
+            color: white;
+        }
+        .container {
+            background-color: #fff;
+            color: #000;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0px 0px 20px rgba(2, 5, 165, 0.5);
+            width: 400px;
+            text-align: center;
+        }
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        button {
+            background-color: #0205a5;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover { background-color: #2a2dff; }
+        .error {
+            color: #721c24;
+            background: #f8d7da;
+            padding: 12px;
+            border-radius: 5px;
+            margin: 15px 0;
+            font-weight: bold;
+        }
+        .sucesso {
+            color: #155724;
+            background: #d4edda;
+            padding: 12px;
+            border-radius: 5px;
+            margin: 15px 0;
+            font-weight: bold;
+        }
+        a { color: #0205a5; text-decoration: none; font-weight: bold; }
+        a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Login</h2>
+    <div id="mensagem"></div>
+
+    <form id="formLogin">
+        <input type="email" id="email" placeholder="Email" required>
+        <input type="password" id="senha" placeholder="Senha" required minlength="6">
+        <button type="submit">Entrar</button>
+    </form>
+
+    <p>Não tem conta? <a href="cadastro.html">Cadastre-se</a></p>
+</div>
+
+<script>
+    const form = document.getElementById('formLogin');
+    const mensagem = document.getElementById('mensagem');
+
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        const email = document.getElementById('email').value.trim().toLowerCase();
+        const senha = document.getElementById('senha').value;
+
+        // Pega a lista de usuários cadastrados no localStorage
+        const usuarios = JSON.parse(localStorage.getItem('usuarios') || '[]');
+
+        // Procura o usuário (senha em texto puro, igual no cadastro)
+        const usuario = usuarios.find(u => u.email === email && u.senha === senha);
+
+        if (usuario) {
+            // Salva o usuário logado
+            localStorage.setItem('usuarioLogado', JSON.stringify({
+                email: usuario.email
+            }));
+
+            // Mensagem de sucesso + redireciona
+            mensagem.innerHTML = '<div class="sucesso">Login realizado com sucesso! Redirecionando...</div>';
+            
+            setTimeout(() => {
+                window.location.href = 'dashboard.html';
+            }, 1200);
+        } else {
+            mensagem.innerHTML = '<div class="error">E-mail ou senha inválidos.</div>';
+        }
+    });
+</script>
+</body>
+</html>

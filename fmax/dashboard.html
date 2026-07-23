@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fretemax - App com Perfil Interativo</title>
+   
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: sans-serif; }
+        body, html { height: 100%; width: 100%; background: #f0f0f0; }
+        
+        .header {
+            background: #000; color: #fff; padding: 15px;
+            display: flex; align-items: center; justify-content: space-between;
+            position: fixed; top: 0; left: 0; width: 100%; z-index: 9999; height: 60px;
+        }
+        .app-container { padding-top: 70px; padding-bottom: 20px; height: 100vh; overflow-y: auto; }
+        .screen { display: none; padding: 20px; }
+        .screen.active { display: block; }
+
+        .btn { background: #000; color: white; padding: 15px; width: 100%; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; margin-top: 10px; }
+        .btn-green { background: #28a745; }
+        input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 8px; }
+
+        .result-card { background: white; padding: 15px; border-radius: 10px; margin-top: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); position: relative; z-index: 10; }
+        .profile-section { background: white; border-radius: 15px; padding: 25px; margin-top: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; }
+        .avatar { width: 80px; height: 80px; background: #000; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; margin: 0 auto 15px; border: 3px solid #28a745; }
+        .rating-stars { color: gold; font-size: 1.5rem; margin-top: 5px; }
+
+        #loadingBusca { font-size: 1.2rem; color: #666; margin-top: 20px; display: flex; align-items: center; justify-content: center; }
+        .sidebar { position: fixed; top: 60px; left: -250px; width: 250px; height: 100%; background: white; transition: 0.3s; z-index: 9998; border-right: 1px solid #ccc; }
+        .sidebar.open { left: 0; }
+        .menu-item { padding: 15px; border-bottom: 1px solid #eee; cursor: pointer; }
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9990; display: none; }
+        .overlay.open { display: block; }
+        #map { height: 300px; width: 100%; margin-top: 20px; border-radius: 10px; }
+
+        /* Estilo das telas de login/cadastro */
+        .auth-container {
+            max-width: 380px; margin: 40px auto; background: white; padding: 30px; border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15); text-align: center;
+        }
+        .auth-container h2 { margin-bottom: 10px; }
+        .auth-container p { color: #666; margin-bottom: 25px; }
+        .link-btn { background: none; border: none; color: #28a745; font-size: 14px; cursor: pointer; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER (agora só aparece depois do login) -->
+    <div class="header" id="header" style="display: none;">
+        <div onclick="toggleMenu()" style="cursor: pointer;">Menu</div>
+        <div style="font-weight: bold;">Fretemax</div>
+        <div>Usuário</div>
+    </div>
+
+    <div class="sidebar" id="sidebar">
+        <div class="menu-item" onclick="navTo('home')">Início</div>
+        <div class="menu-item" onclick="navTo('userProfileScreen')">Minha Conta</div>
+        <div class="menu-item" onclick="navTo('frete')">Solicitar Frete</div>
+        <div class="menu-item" onclick="logout()">Sair</div>
+    </div>
+    <div class="overlay" id="overlay" onclick="toggleMenu()"></div>
+
+    <div class="app-container">
+
+        <!-- TELA DE LOGIN -->
+        <div id="login" class="screen active">
+            <div class="auth-container">
+                <h2>Bem-vindo ao Fretemax</h2>
+                <p>Faça login para continuar</p>
+                <input type="email" id="loginEmail" placeholder="E-mail">
+                <input type="password" id="loginSenha" placeholder="Senha">
+                <button class="btn btn-green" onclick="fazerLogin()">Entrar</button>
+                <button class="link-btn" onclick="navTo('cadastro')">Ainda não tem conta? Cadastre-se</button>
+            </div>
+        </div>
+
+        <!-- TELA DE CADASTRO -->
+        <div id="cadastro" class="screen">
+            <div class="auth-container">
+                <h2>Criar conta</h2>
+                <p>Preencha seus dados</p>
+                <input type="text" id="cadNome" placeholder="Nome completo">
+                <input type="email" id="cadEmail" placeholder="E-mail">
+                <input type="tel" id="cadTel" placeholder="Telefone">
+                <input type="password" id="cadSenha" placeholder="Senha (mín. 6 caracteres)">
+                <button class="btn btn-green" onclick="fazerCadastro()">Criar conta</button>
+                <button class="link-btn" onclick="navTo('login')">Já tem conta? Fazer login</button>
+            </div>
+        </div>
+
+        <!-- SUAS TELAS ORIGINAIS (mantidas 100% iguais) -->
+        <div id="home" class="screen">
+            <div class="result-card" style="text-align: center;">
+                <h2>Bem-vindo(a)!</h2>
+                <p style="margin: 15px 0;">Para onde vamos hoje?</p>
+                <button class="btn" onclick="navTo('frete')">Fazer Pedido</button>
+            </div>
+        </div>
+
+        <div id="userProfileScreen" class="screen">
+            <div class="profile-section">
+                <div class="avatar" id="userAvatarLetras">US</div>
+                <h2 style="margin-bottom: 5px;">Seu Perfil</h2>
+                <div class="rating-stars" id="userEstrelas"></div>
+                <div style="text-align: left; margin-top: 20px;">
+                    <label>Nome:</label>
+                    <input type="text" id="inputUserName">
+                    <label>Email:</label>
+                    <input type="email" id="inputUserEmail">
+                    <label>Telefone:</label>
+                    <input type="text" id="inputUserPhone">
+                    <button class="btn btn-green" onclick="saveUserProfile()">Salvar Alterações</button>
+                    <p id="saveStatus" style="color: green; margin-top: 10px; display: none;">Dados atualizados!</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="frete" class="screen">
+            <h3>Novo Pedido</h3>
+            <label>Origem:</label>
+            <input type="text" id="origem" placeholder="Ex: Av Paulista, 1000">
+            <label>Destino:</label>
+            <input type="text" id="destino" placeholder="Ex: Rua Augusta, 500">
+            <button class="btn btn-green" onclick="calcularRota()">Calcular Valor</button>
+            <div id="loading" style="display:none; text-align:center; margin:10px;">Buscando rotas...</div>
+            <div class="result-card" id="resultado">
+                <h2 style="color: green;" id="preco">R$ 0,00</h2>
+                <p id="distancia">0 km</p>
+                <button class="btn" onclick="confirmarPedido()">Confirmar Pedido</button>
+            </div>
+            <div id="map"></div>
+        </div>
+
+        <div id="buscaMotorista" class="screen">
+            <div id="loadingBusca">
+                <i class="fas fa-spinner fa-pulse" style="margin-right: 10px;"></i>
+                Buscando motorista próximo...
+            </div>
+            <div class="profile-section" id="perfilMotorista" style="display:none;">
+                <div class="avatar" id="avatarLetras"></div>
+                <h2 id="nomeMotorista"></h2>
+                <div class="rating-stars" id="estrelasMotorista"></div>
+                <p style="color:#666; margin-top:5px;" id="veiculoMotorista"></p>
+                <button class="btn btn-green" style="margin-top: 20px;" onclick="navTo('chat')">Iniciar Conversa</button>
+            </div>
+        </div>
+
+        <div id="chat" class="screen" style="padding: 0;">
+            <div style="background: #000; color: white; padding: 15px; text-align: center;">
+                <div onclick="navTo('home')" style="float: left; cursor: pointer;">Voltar</div>
+                Chat com Motorista
+            </div>
+            <div class="chat-messages">
+                <p style="text-align: center; color: #666; margin-top: 10px;">Você e o motorista podem se comunicar aqui.</p>
+            </div>
+            <div class="chat-input" style="display: flex; position: fixed; bottom: 0; width: 100%;">
+                <input type="text" placeholder="Digite uma mensagem...">
+                <button><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+
+    <script>
+        // Dados simulados
+        let USER_DATA = { nome: "Usuário Teste", email: "teste@email.com", phone: "(11) 98765-4321", rating: 4.9 };
+        const MOTORISTA_DATA = { nome: "Roberto Silva", rating: 4.8, placa: "ABC-1234", veiculo: "Kombi - Branca" };
+        var map = null, routingControl = null;
+
+        // Verifica se já está logado (localStorage)
+        if (localStorage.getItem("user_fretemax")) {
+            USER_DATA = JSON.parse(localStorage.getItem("user_fretemax"));
+            document.getElementById("header").style.display = "flex";
+            navTo("home");
+        }
+
+        function fazerLogin() {
+            const email = document.getElementById("loginEmail").value.trim();
+            const user = localStorage.getItem("user_fretemax");
+            if (user && JSON.parse(user).email === email) {
+                USER_DATA = JSON.parse(user);
+                document.getElementById("header").style.display = "flex";
+                navTo("home");
+            } else {
+                alert("E-mail não encontrado. Cadastre-se primeiro!");
+            }
+        }
+
+        function fazerCadastro() {
+            const nome = document.getElementById("cadNome").value.trim();
+            const email = document.getElementById("cadEmail").value.trim();
+            const tel = document.getElementById("cadTel").value.trim();
+            const senha = document.getElementById("cadSenha").value;
+
+            if (nome && email && tel && senha.length >= 6) {
+                USER_DATA = { nome, email, phone: tel, rating: 5.0 };
+                localStorage.setItem("user_fretemax", JSON.stringify(USER_DATA));
+                document.getElementById("header").style.display = "flex";
+                navTo("home");
+            } else {
+                alert("Preencha todos os campos corretamente!");
+            }
+        }
+
+        function logout() {
+            if (confirm("Sair da conta?")) {
+                localStorage.removeItem("user_fretemax");
+                document.getElementById("header").style.display = "none";
+                navTo("login");
+            }
+        }
+
+        function navTo(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            document.getElementById('sidebar').classList.remove('open');
+            document.getElementById('overlay').classList.remove('open');
+            if (id === 'frete') setTimeout(iniciarMapa, 300);
+            if (id === 'userProfileScreen') initUserProfileScreen();
+        }
+
+        function toggleMenu() {
+            document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('overlay').classList.toggle('open');
+        }
+
+        // Seu código original 100% preservado abaixo:
+        document.addEventListener('DOMContentLoaded', initUserProfileScreen);
+
+        function getStarsHtml(rating) {
+            const r = parseFloat(rating);
+            const fullStars = Math.floor(r);
+            const halfStar = (r % 1 !== 0) && r % 1 >= 0.25 && r % 1 <= 0.75;
+            let html = '';
+            for (let i = 0; i < fullStars; i++) { html += '<i class="fas fa-star"></i>'; }
+            if (halfStar) { html += '<i class="fas fa-star-half-alt"></i>'; }
+            let currentStars = html.split('<i').length - 1;
+            while (currentStars < 5) {
+                html += '<i class="far fa-star" style="color:#ccc;"></i>';
+                currentStars++;
+            }
+            return html;
+        }
+
+        function initUserProfileScreen() {
+            document.getElementById('inputUserName').value = USER_DATA.nome;
+            document.getElementById('inputUserEmail').value = USER_DATA.email;
+            document.getElementById('inputUserPhone').value = USER_DATA.phone;
+            const iniciais = USER_DATA.nome.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase();
+            document.getElementById('userAvatarLetras').innerText = iniciais;
+            document.getElementById('userEstrelas').innerHTML = `${getStarsHtml(USER_DATA.rating)} (${USER_DATA.rating.toFixed(1)})`;
+            document.getElementById('saveStatus').style.display = 'none';
+        }
+
+        function saveUserProfile() {
+            const newName = document.getElementById('inputUserName').value.trim();
+            const newEmail = document.getElementById('inputUserEmail').value.trim();
+            const newPhone = document.getElementById('inputUserPhone').value.trim();
+            if (!newName) { alert('O nome não pode estar vazio.'); return; }
+            USER_DATA.nome = newName; USER_DATA.email = newEmail; USER_DATA.phone = newPhone;
+            localStorage.setItem("user_fretemax", JSON.stringify(USER_DATA));
+            initUserProfileScreen();
+            document.getElementById('saveStatus').style.display = 'block';
+            setTimeout(() => document.getElementById('saveStatus').style.display = 'none', 3000);
+        }
+
+        function iniciarMapa() {
+            if (map) { map.invalidateSize(); return; }
+            map = L.map('map').setView([-23.55052, -46.63330], 13);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+        }
+
+        async function calcularRota() {
+            var origemTxt = document.getElementById('origem').value;
+            var destinoTxt = document.getElementById('destino').value;
+            if(!origemTxt || !destinoTxt) { alert("Digite os dois endereços!"); return; }
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('resultado').style.display = 'none';
+            try {
+                var c1 = await buscarCoordenadas(origemTxt);
+                var c2 = await buscarCoordenadas(destinoTxt);
+                if(!c1 || !c2) { alert("Endereço não encontrado."); document.getElementById('loading').style.display = 'none'; return; }
+                if (routingControl) map.removeControl(routingControl);
+                routingControl = L.Routing.control({
+                    waypoints: [ L.latLng(c1.lat, c1.lon), L.latLng(c2.lat, c2.lon) ],
+                    router: L.Routing.osrmv1({ serviceUrl: 'https://router.project-osrm.org/route/v1' }),
+                    show: false, lineOptions: { styles: [{color: 'blue', opacity: 0.6, weight: 5}] }
+                })
+                .on('routesfound', function(e) {
+                    var rota = e.routes[0];
+                    var km = (rota.summary.totalDistance / 1000).toFixed(1);
+                    var valor = 5.00 + (km * 1.50);
+                    document.getElementById('preco').innerText = "R$ " + valor.toFixed(2).replace('.', ',');
+                    document.getElementById('distancia').innerText = km + " km";
+                    document.getElementById('resultado').style.display = 'block';
+                    document.getElementById('loading').style.display = 'none';
+                }).addTo(map);
+            } catch (erro) {
+                alert("Erro ao traçar a rota.");
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        async function buscarCoordenadas(endereco) {
+            var url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(endereco + ", Brasil")}&limit=1`;
+            var resposta = await fetch(url);
+            var dados = await resposta.json();
+            if(dados.length > 0) return { lat: dados[0].lat, lon: dados[0].lon };
+            return null;
+        }
+
+        function confirmarPedido() {
+            navTo('buscaMotorista');
+            document.getElementById('perfilMotorista').style.display = 'none';
+            document.getElementById('loadingBusca').style.display = 'flex';
+            setTimeout(() => {
+                exibirPerfilMotorista();
+            }, 3000);
+        }
+
+        function exibirPerfilMotorista() {
+            const data = MOTORISTA_DATA;
+            const estrelasHtml = getStarsHtml(data.rating);
+            const iniciais = data.nome.split(' ').map(n => n[0]).join('');
+            document.getElementById('avatarLetras').innerText = iniciais;
+            document.getElementById('nomeMotorista').innerText = data.nome;
+            document.getElementById('estrelasMotorista').innerHTML = `${estrelasHtml} (${data.rating.toFixed(1)})`;
+            document.getElementById('veiculoMotorista').innerText = `${data.veiculo} - Placa: ${data.placa}`;
+            document.getElementById('loadingBusca').style.display = 'none';
+            document.getElementById('perfilMotorista').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
